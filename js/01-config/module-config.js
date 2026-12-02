@@ -28,6 +28,7 @@
 const pageMeta = {
   dashboard:['Dashboard','Acompanhe os indicadores gerenciais e a situação operacional da frota.'],
   painel_motorista:['Meu Painel','Consulte somente os veículos atribuídos a você e a quilometragem atual.'],
+  geolocalizacao:['Rastreamento','Acompanhe no mapa as últimas posições recebidas dos veículos com GPS ativo.'],
   empresas:['Empresas','Gerencie as empresas vinculadas à operação.'],
   filiais:['Filiais','Organize as unidades e filiais da empresa.'],
   centros:['Centros de Custo','Classifique despesas e utilizações por departamento.'],
@@ -108,6 +109,7 @@ const fields = {
 const MENU = [
   { id: 'dashboard', label: 'Dashboard', icon: 'layout-dashboard' },
   { id: 'painel_motorista', label: 'Meu Painel', icon: 'id-card' },
+  { id: 'geolocalizacao', label: 'Rastreamento', icon: 'map-pinned' },
   { h: 'GESTÃO' },
   { label: 'Cadastros', icon: 'folder-open', items: ['empresas', 'centros', 'veiculos', 'motoristas', 'fornecedores', 'oficinas'] },
   { label: 'Operações', icon: 'arrow-left-right', items: ['reservas', 'retiradas', 'devolucoes', 'utilizacoes', 'checklists', 'modelos', 'itens', 'atribuicoes_motoristas'] },

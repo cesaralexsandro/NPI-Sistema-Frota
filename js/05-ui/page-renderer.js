@@ -16,6 +16,7 @@ function renderPage() {
 
   if (page === 'dashboard') workspace.innerHTML = dashboardHtml();
   else if (page === 'painel_motorista') { workspace.innerHTML=''; renderDriverPanel(workspace); }
+  else if (page === 'geolocalizacao') { workspace.innerHTML=''; renderGeolocationMap(workspace); }
   else if (page === 'usuarios') { workspace.innerHTML=''; renderUsersAdminPage(workspace); }
   else if (page === 'perfis') { workspace.innerHTML=''; renderPermissionsAdminPage(workspace); }
   else if (page === 'notificacoes') { workspace.innerHTML=''; renderNotificationsAdminPage(workspace); }
