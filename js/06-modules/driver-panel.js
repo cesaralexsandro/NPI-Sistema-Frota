@@ -1,3 +1,134 @@
+/* ============================================================================
+   RASTREAMENTO GPS DO MOTORISTA
+   Requer HTTPS, permissão explícita do navegador e as tabelas de geolocalização.
+   O rastreamento funciona enquanto esta página permanecer ativa em primeiro plano.
+   ============================================================================ */
+let npiDriverGpsWatchId = null;
+let npiDriverGpsSessionId = null;
+let npiDriverGpsLastSentAt = 0;
+
+function updateDriverGpsStatus(vehicleId, message, isError = false) {
+  const status = document.querySelector(`[data-gps-status="${CSS.escape(String(vehicleId))}"]`);
+  if (!status) return;
+  status.textContent = message;
+  status.classList.toggle('is-error', isError);
+  status.classList.toggle('is-active', !isError && /ativo|enviando/i.test(message));
+}
+
+async function startDriverGpsTracking(vehicle, button) {
+  if (!navigator.geolocation) throw new Error('Este navegador não oferece suporte à localização GPS.');
+  if (!window.isSecureContext) throw new Error('O GPS exige conexão segura (HTTPS). Abra o sistema pelo endereço HTTPS.');
+  if (npiDriverGpsWatchId !== null) {
+    updateDriverGpsStatus(vehicle.id, 'Rastreamento ativo — enviando localização.');
+    button.innerHTML = '<i data-lucide="check-circle"></i> GPS ativo';
+    refreshIcons();
+    return;
+  }
+
+  const permission = await new Promise((resolve, reject) => {
+    navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+  }).catch(error => {
+    if (error.code === 1) throw new Error('Permissão de localização negada. Libere a localização nas configurações do navegador e tente novamente.');
+    if (error.code === 3) throw new Error('O GPS demorou para responder. Verifique se a localização do celular está ativada e tente novamente.');
+    throw new Error('Não foi possível obter sua localização. Verifique o GPS do celular.');
+  });
+
+  const { data: existing, error: lookupError } = await window.npiSupabase
+    .from('rastreamento_sessoes').select('id')
+    .eq('motorista_id', currentProfile.motorista_id)
+    .eq('veiculo_id', vehicle.id).eq('status', 'Em andamento')
+    .order('iniciada_em', { ascending: false }).limit(1).maybeSingle();
+  if (lookupError) throw lookupError;
+
+  if (existing?.id) {
+    npiDriverGpsSessionId = existing.id;
+  } else {
+    const { data: session, error: insertError } = await window.npiSupabase
+      .from('rastreamento_sessoes').insert({
+        empresa_id: currentProfile.empresa_id,
+        motorista_id: currentProfile.motorista_id,
+        veiculo_id: vehicle.id,
+        status: 'Em andamento',
+        origem: 'Painel do Motorista',
+        ultima_latitude: permission.coords.latitude,
+        ultima_longitude: permission.coords.longitude,
+        ultima_posicao_em: new Date().toISOString()
+      }).select('id').single();
+    if (insertError) throw insertError;
+    npiDriverGpsSessionId = session.id;
+  }
+
+  await saveDriverGpsPosition(permission, vehicle.id);
+  npiDriverGpsLastSentAt = Date.now();
+  npiDriverGpsWatchId = navigator.geolocation.watchPosition(async position => {
+    if (Date.now() - npiDriverGpsLastSentAt < 15000) return;
+    npiDriverGpsLastSentAt = Date.now();
+    try {
+      await saveDriverGpsPosition(position, vehicle.id);
+      updateDriverGpsStatus(vehicle.id, 'Rastreamento ativo — localização atualizada.');
+    } catch (error) {
+      console.error('Falha ao enviar posição GPS:', error);
+      updateDriverGpsStatus(vehicle.id, 'Falha ao enviar localização. Verifique a conexão.', true);
+    }
+  }, error => {
+    console.error('Erro no GPS do motorista:', error);
+    updateDriverGpsStatus(vehicle.id, 'GPS interrompido. Confira a permissão e a localização do celular.', true);
+    if (npiDriverGpsWatchId !== null) navigator.geolocation.clearWatch(npiDriverGpsWatchId);
+    npiDriverGpsWatchId = null;
+  }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 });
+
+  updateDriverGpsStatus(vehicle.id, 'Rastreamento ativo — enviando localização.');
+  button.innerHTML = '<i data-lucide="check-circle"></i> GPS ativo';
+  button.disabled = true;
+  refreshIcons();
+}
+
+async function saveDriverGpsPosition(position, vehicleId) {
+  if (!npiDriverGpsSessionId) throw new Error('Sessão de rastreamento não encontrada.');
+  const coords = position.coords;
+  const timestamp = new Date(position.timestamp || Date.now()).toISOString();
+  const { error: pointError } = await window.npiSupabase.from('rastreamento_posicoes').insert({
+    sessao_id: npiDriverGpsSessionId,
+    empresa_id: currentProfile.empresa_id,
+    motorista_id: currentProfile.motorista_id,
+    veiculo_id: vehicleId,
+    latitude: coords.latitude,
+    longitude: coords.longitude,
+    precisao_metros: coords.accuracy ?? null,
+    velocidade_m_s: coords.speed ?? null,
+    direcao_graus: coords.heading ?? null,
+    altitude_metros: coords.altitude ?? null,
+    registrada_em: timestamp
+  });
+  if (pointError) throw pointError;
+  const { error: updateError } = await window.npiSupabase.from('rastreamento_sessoes').update({
+    ultima_latitude: coords.latitude,
+    ultima_longitude: coords.longitude,
+    ultima_posicao_em: timestamp
+  }).eq('id', npiDriverGpsSessionId);
+  if (updateError) throw updateError;
+}
+
+async function finishDriverGpsTracking(vehicleId) {
+  if (npiDriverGpsWatchId !== null && navigator.geolocation) {
+    navigator.geolocation.clearWatch(npiDriverGpsWatchId);
+  }
+  npiDriverGpsWatchId = null;
+  const { data: session, error: lookupError } = await window.npiSupabase
+    .from('rastreamento_sessoes').select('id')
+    .eq('motorista_id', currentProfile.motorista_id)
+    .eq('veiculo_id', vehicleId).eq('status', 'Em andamento')
+    .order('iniciada_em', { ascending: false }).limit(1).maybeSingle();
+  if (lookupError) throw lookupError;
+  if (session?.id) {
+    const { error } = await window.npiSupabase.from('rastreamento_sessoes').update({
+      status: 'Finalizada', finalizada_em: new Date().toISOString()
+    }).eq('id', session.id);
+    if (error) throw error;
+  }
+  npiDriverGpsSessionId = null;
+}
+
 /* NPI FROTA | Painel do motorista, autoatendimento, checklists e utilização.
    Arquivo carregado pelo index.html na ordem definida em ESTRUTURA_CODIGO.txt. */
 
@@ -45,7 +176,7 @@ async function renderDriverPanel(workspace) {
           const activeWithdrawal = v.open_withdrawal;
           let actionHtml = '';
           if (activeWithdrawal) {
-            actionHtml = `<button type="button" class="btn btn-primary driver-action-btn" data-driver-action="return" data-vehicle-id="${esc(v.id)}"><i data-lucide="corner-down-left"></i> Devolver veículo</button><small class="driver-action-note">Retirada aberta · saída em ${new Date(activeWithdrawal.data_hora_retirada).toLocaleString('pt-BR')}</small>`;
+            actionHtml = `<button type="button" class="btn btn-primary driver-action-btn" data-driver-action="return" data-vehicle-id="${esc(v.id)}"><i data-lucide="corner-down-left"></i> Devolver veículo</button><button type="button" class="btn btn-light driver-action-btn driver-track-btn" data-driver-track data-vehicle-id="${esc(v.id)}"><i data-lucide="map-pin"></i> Ativar rastreamento GPS</button><small class="driver-action-note">Retirada aberta · saída em ${new Date(activeWithdrawal.data_hora_retirada).toLocaleString('pt-BR')}</small><small class="driver-action-note">Ao ativar, sua localização será compartilhada com usuários autorizados enquanto o rastreamento estiver ativo.</small><small class="driver-gps-status" data-gps-status="${esc(v.id)}">Rastreamento ainda não iniciado.</small>`;
           } else if (['Disponível','Reservado'].includes(v.situacao)) {
             actionHtml = `<button type="button" class="btn btn-primary driver-action-btn" data-driver-action="start" data-vehicle-id="${esc(v.id)}"><i data-lucide="key-round"></i> Utilizar veículo</button><small class="driver-action-note">Preencha o checklist antes de sair.</small>`;
           } else {
@@ -162,6 +293,22 @@ function bindDriverPanelEvents(workspace, vehicles, availableVehicles = []) {
         console.error('Erro ao abrir operação do motorista:', error);
         toast(error.message || 'Não foi possível abrir o formulário.');
       } finally {
+        button.disabled = false;
+      }
+    });
+  });
+
+  // O GPS só é iniciado após ação explícita do motorista.
+  workspace.querySelectorAll('[data-driver-track]').forEach(button => {
+    button.addEventListener('click', async () => {
+      const vehicle = vehicles.find(item => item.id === button.dataset.vehicleId);
+      if (!vehicle?.open_withdrawal) return;
+      button.disabled = true;
+      try {
+        await startDriverGpsTracking(vehicle, button);
+      } catch (error) {
+        console.error('Erro ao iniciar rastreamento GPS:', error);
+        toast(error.message || 'Não foi possível iniciar o rastreamento GPS.');
         button.disabled = false;
       }
     });
@@ -500,6 +647,7 @@ async function openDriverOperationModal(workspace, vehicle, action) {
         });
       }
       if (result.error) throw result.error;
+      if (!isStart) await finishDriverGpsTracking(vehicle.id);
       // Invalida o cache da operação e dos históricos criados pelos gatilhos do banco.
       await ensureSupabaseModulesLoaded(
         isStart ? ['retiradas', 'utilizacoes', 'checklists'] : ['retiradas', 'devolucoes', 'utilizacoes', 'checklists'],
