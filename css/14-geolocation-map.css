@@ -2,7 +2,7 @@
 .fleet-tracking-page{display:flex;flex-direction:column;gap:16px;min-width:0}
 .fleet-tracking-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .fleet-tracking-summary{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.fleet-tracking-summary strong{font-size:14px;color:var(--text-primary,#172033)}
+.fleet-tracking-summary strong{font-size:14px;color:var(--text-primary,#ffffff)}
 .fleet-tracking-summary small{font-size:12px;color:var(--text-muted,#778196)}
 .fleet-tracking-live-dot,.legend-dot{width:9px;height:9px;border-radius:50%;background:#16a36a;display:inline-block;box-shadow:0 0 0 4px rgba(22,163,106,.12)}
 .fleet-tracking-layout{display:grid;grid-template-columns:minmax(260px,330px) minmax(0,1fr);gap:16px;align-items:stretch}
@@ -33,3 +33,25 @@
 .fleet-map-popup strong{font-size:13px}.fleet-map-popup span,.fleet-map-popup small{font-size:11px}
 @media(max-width:900px){.fleet-tracking-layout{grid-template-columns:1fr}.fleet-tracking-list{max-height:310px}.fleet-tracking-map{height:480px;min-height:360px}}
 @media(max-width:560px){.fleet-tracking-map{height:400px;min-height:320px}.fleet-tracking-toolbar .btn{width:100%}.fleet-tracking-map-legend{font-size:10px}}
+
+/* Histórico de rotas */
+.fleet-history-section{padding:18px;display:flex;flex-direction:column;gap:16px}
+.fleet-history-heading h3{margin:0 0 4px;font-size:16px;color:var(--text-primary,#ffffff)}
+.fleet-history-heading p{margin:0;font-size:12px;color:var(--text-muted,#778196)}
+.fleet-history-filters{display:grid;grid-template-columns:minmax(180px,1fr) minmax(160px,220px) auto;gap:12px;align-items:end}
+.fleet-history-filters label{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:600;color:var(--text-secondary,#475467)}
+.fleet-history-filters select,.fleet-history-filters input{width:100%;min-height:40px;padding:8px 10px;border:1px solid var(--border,#dfe4ec);border-radius:9px;background:var(--surface,#fff);color:var(--text-primary,#172033);font:inherit}
+.fleet-history-layout{display:grid;grid-template-columns:minmax(240px,330px) minmax(0,1fr);gap:14px;align-items:stretch}
+.fleet-history-sessions{min-width:0;max-height:470px;overflow:auto;border:1px solid var(--border,#e5e9f0);border-radius:10px}
+.fleet-history-session{width:100%;display:flex;align-items:center;gap:10px;padding:13px 12px;text-align:left;border:0;border-bottom:1px solid var(--border,#e5e9f0);background:transparent;color:inherit;cursor:pointer}
+.fleet-history-session:last-child{border-bottom:0}
+.fleet-history-session:hover{background:var(--surface-hover,#f6f8fb)}
+.fleet-history-session-icon{width:34px;height:34px;flex:0 0 34px;border-radius:9px;display:grid;place-items:center;background:rgba(37,99,235,.1);color:#2563eb}
+.fleet-history-session-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
+.fleet-history-session-copy strong{font-size:12px;color:var(--text-primary,#ffffff)}
+.fleet-history-session-copy small{font-size:10px;color:var(--text-muted,#778196);overflow-wrap:anywhere}
+.fleet-history-map-wrap{padding:0;overflow:hidden;min-width:0;display:flex;flex-direction:column}
+.fleet-history-map{height:470px;min-height:350px;width:100%;background:var(--surface-secondary,#eef1f5);z-index:1}
+.fleet-history-map-caption{padding:11px 14px;font-size:11px;line-height:1.5;color:var(--text-muted,#778196)}
+@media(max-width:900px){.fleet-history-layout{grid-template-columns:1fr}.fleet-history-sessions{max-height:260px}.fleet-history-map{height:420px}}
+@media(max-width:620px){.fleet-history-section{padding:13px}.fleet-history-filters{grid-template-columns:1fr}.fleet-history-filters .btn{width:100%}.fleet-history-map{height:360px;min-height:300px}}
